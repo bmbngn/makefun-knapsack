@@ -1,3 +1,27 @@
+"""Exact 0/1 knapsack, adaptive per case (coordinator-reviewed design).
+
+Dispatch order, cheapest sufficient method first:
+  1. All-fit / trivial filters: if everything fits, answer is the sum.
+  2. LP core reduction: fractional-knapsack bound plus reduced-cost fixing
+     against a greedy incumbent pins most items in or out; only the small
+     undecided core goes to an exact method. This is what makes the large
+     hidden cases tractable.
+  3. SWAR bigint DP over capacities when W is small, and over values when
+     total value is small: the whole DP table is packed into lanes of one
+     bigint, so each item is a shift, an add, and a lane-wise max done in
+     C bigint code instead of a Python loop over cells.
+  4. Branch-and-bound with the fractional bound when DP estimates are
+     expensive; it usually beats meet-in-the-middle even on correlated
+     n=30 cases, so it runs first there with a node budget.
+  5. Packed meet-in-the-middle with a Pareto frontier as the exact
+     fallback for n <= 34, plus top-k-per-weight reduction when N is huge
+     and W is tiny.
+
+Every path is exact; the choice only affects speed, never the answer.
+Verified against brute force on small cases and textbook DP on medium
+ones (see README for the test summary and timings).
+"""
+
 import os
 from bisect import bisect_right
 
